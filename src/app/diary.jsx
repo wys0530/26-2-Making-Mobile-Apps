@@ -131,11 +131,12 @@ export default function DiaryScreen() {
           accessibilityRole="button"
           disabled
           style={{
-            minHeight: 48,
-            borderRadius: 12,
+            height: 48,
+            borderRadius: 50,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: colors.accent,
+            marginTop: 15,
           }}
         >
           <AppText variant="bodyMdBold" style={{ color: "#171717" }}>
