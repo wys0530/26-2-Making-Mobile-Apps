@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
-import { AppState, StyleSheet, Image, View, Pressable } from "react-native";
+import { useContext, useState } from "react";
+import { StyleSheet, Image, View, Pressable } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Calendar, LocaleConfig } from "react-native-calendars";
 import { format, parseISO, subDays } from "date-fns";
 
-import { AppText } from "./src/components/AppText";
-import { dayColors, nightColors } from "./src/theme/colors";
-import { useAppFonts } from "./src/theme/typography";
+import { AppText } from "../components/AppText";
+import { dayColors, nightColors, NightModeContext } from "../theme/colors";
+import { useAppFonts } from "../theme/typography";
 
 const months = [
   "1월",
@@ -34,41 +34,19 @@ LocaleConfig.locales.ko = {
 };
 LocaleConfig.defaultLocale = "ko";
 
-function isNightTime() {
-  //현재 시를 기준으로 밤인지 판단
-  const hour = new Date().getHours();
-  return hour < 6 || hour >= 18;
-}
-
-export default function App() {
+export default function Index() {
   useAppFonts();
-  const [isNight, setIsNight] = useState(isNightTime);
+  const isNight = useContext(NightModeContext);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [visibleMonth, setVisibleMonth] = useState(() =>
     format(selectedDate, "yyyy-MM-dd"),
   );
 
-  //30초마다, 그리고 앱으로 돌아올 때의 현재 시간에 맞춰 테마 갱신.
-  useEffect(() => {
-    const updateTheme = () => setIsNight(isNightTime());
-    const timer = setInterval(updateTheme, 30_000);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        updateTheme();
-      }
-    });
-
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, []);
-
   //현재 시간에 따라 컬러 및 로고 설정
   const colors = isNight ? nightColors : dayColors;
   const logo = isNight
-    ? require("./assets/logoNight.png")
-    : require("./assets/logoDay.png");
+    ? require("../../assets/logoNight.png")
+    : require("../../assets/logoDay.png");
 
   const today = new Date();
   const selectedKey = format(selectedDate, "yyyy-MM-dd");
