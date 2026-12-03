@@ -8,7 +8,7 @@ import { dayColors, nightColors, NightModeContext } from "../theme/colors";
 function isNightTime() {
   //현재 시를 기준으로 밤인지 판단
   const hour = new Date().getHours();
-  return hour < 6 || hour >= 18;
+  return hour < 16 || hour >= 18;
 }
 
 export default function RootLayout() {

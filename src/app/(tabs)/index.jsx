@@ -1,12 +1,16 @@
-import { useContext, useState } from "react";
+import { useCallback, useContext, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { Image, View, Pressable, ScrollView } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Calendar, LocaleConfig } from "react-native-calendars";
-import { format, parseISO, subDays } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { loadDiary } from "../../storage/diaryStorage";
+import { Ionicons } from "@expo/vector-icons";
 
 import { AppText } from "../../components/AppText";
 import { dayColors, nightColors, NightModeContext } from "../../theme/colors";
 import { useAppFonts } from "../../theme/typography";
+import DateSummary from "../../components/DateSummary";
 
 const months = [
   "1월",
@@ -50,21 +54,41 @@ export default function Index() {
   const today = new Date();
   const selectedKey = format(selectedDate, "yyyy-MM-dd");
 
-  // 일기만, 편지만, 둘 다 있는 날짜를 확인하기 위한 임시 데이터
-  const diaryDates = [
-    format(subDays(today, 1), "yyyy-MM-dd"),
-    format(subDays(today, 3), "yyyy-MM-dd"),
-  ];
+  const [diaries, setDiaries] = useState(null);
 
-  const receivedLetterDates = [
-    format(subDays(today, 2), "yyyy-MM-dd"),
-    format(subDays(today, 3), "yyyy-MM-dd"),
-  ];
-  const certificationDates = [
-    format(subDays(today, 1), "yyyy-MM-dd"),
-    format(subDays(today, 3), "yyyy-MM-dd"),
-  ];
+  // 저장된 일기에서 점을 찍을 날짜와 선택한 날의 일기를 꺼냄
+  const diaryDates = diaries === null ? [] : Object.keys(diaries); //일기가 있는 날짜만 저장
+  const todayKey = format(today, "yyyy-MM-dd");
+  const isFuture = selectedKey > todayKey;
 
+  // 작성 화면에서 뒤로 가면 기존 기록 탭이 다시 보이므로 useEffect(..., [])로는 저장한 일기 날짜 다시 읽지 못함
+  //만약 useEffect를 사용하고, 기존 수업 예제대로 refresh 등 더미 요소를 활용할 수 있지만, 이는 작성화면-기록 화면이 상태를 공유해야하여 구현이 더 복잡함
+  // useFocusEffect로 기록 탭이 처음 열리거나 다시 활성화될 때 실행됨. 저장소에서 일기 날짜를 읽는다.
+  // (useFocusEffect는 내비게이션에서 화면이 활성화될 때마다 지정한 함수를 실행하는 훅)
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      async function loadSavedDiaries() {
+        try {
+          const saved = await loadDiary(); // 저장한 기록들 읽어오기
+
+          if (active) {
+            setDiaries(saved.diaries); //읽어온 것 중 읽기 저장
+          }
+        } catch {
+          console.warn("저장한 일기 날짜 로드 실패");
+        }
+      }
+      loadSavedDiaries();
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+  const receivedLetterDates = [];
+  const certificationDates = [];
   //범례 색지정
   const diaryDot = {
     key: "diary",
@@ -215,7 +239,7 @@ export default function Index() {
               <AppText variant="caption" style={{ color: letterDot.color }}>
                 ●
               </AppText>
-              {" 기상 메시지"}
+              {" 받은 기상 메시지"}
             </AppText>
             <AppText variant="bodyXs" style={{ color: colors.text }}>
               <AppText
@@ -238,25 +262,49 @@ export default function Index() {
               justifyContent: "center",
               alignItems: "center",
             }}
+            onPress={goToToday}
           >
-            <AppText
-              onPress={goToToday}
-              style={{ color: colors.text }}
-              variant="bodySm"
-            >
+            <AppText style={{ color: colors.text }} variant="bodySm">
               오늘
             </AppText>
           </Pressable>
         </View>
       </View>
-
-      <AppText variant="bodyLg" style={{ color: colors.text }}>
-        {selectedDate.getFullYear()}년 {selectedDate.getMonth() + 1}월{" "}
-        {selectedDate.getDate()}일
-      </AppText>
-      <View style={{ height: 300, backgroundColor: "blue" }}>
-        <AppText style={{ color: "black", fontSize: 10 }}>테스트</AppText>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <AppText variant="bodyLg" style={{ color: colors.text }}>
+          {selectedDate.getFullYear()}년 {selectedDate.getMonth() + 1}월{" "}
+          {selectedDate.getDate()}일
+        </AppText>
+        {!isFuture && (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/dateDetail",
+                params: { date: selectedKey },
+              })
+            }
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+          >
+            <AppText variant="bodySm" style={{ color: colors.text }}>
+              자세히
+            </AppText>
+            <Ionicons name="chevron-forward" size={16} color={colors.text} />
+          </Pressable>
+        )}
       </View>
+      {diaries !== null && (
+        <DateSummary
+          diary={diaries[selectedKey]}
+          isFuture={isFuture}
+          colors={colors}
+        />
+      )}
     </ScrollView>
   );
 }

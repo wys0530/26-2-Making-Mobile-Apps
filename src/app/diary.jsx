@@ -1,8 +1,10 @@
-import { useContext, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useContext, useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, View } from "react-native";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { format } from "date-fns";
 
+import { loadDiary, saveDiary } from "../storage/diaryStorage";
 import { AppText, AppTextInput } from "../components/AppText";
 import { dayColors, nightColors, NightModeContext } from "../theme/colors";
 
@@ -19,8 +21,93 @@ export default function DiaryScreen() {
   const colors = isNight ? nightColors : dayColors;
 
   const [mood, setMood] = useState(null);
+  const [moodEmoji, setMoodEmoji] = useState("");
   const [diary, setDiary] = useState("");
   const [letter, setLetter] = useState("");
+  const [dateKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [loadedWriting, setLoadedWriting] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadWriting() {
+      try {
+        const { diaries, pendingLetter } = await loadDiary();
+        if (!active) return;
+
+        const savedDiary = diaries[dateKey];
+        const writing = {
+          mood: savedDiary?.mood ?? null,
+          emoji: savedDiary ? savedDiary.emoji : "",
+          diary: savedDiary?.body ?? "",
+          letter: pendingLetter,
+        };
+
+        setMood(writing.mood);
+        setMoodEmoji(writing.emoji);
+        setDiary(writing.diary);
+        setLetter(writing.letter);
+        setLoadedWriting(writing);
+      } catch {
+        if (active) {
+          Alert.alert(
+            "기록을 불러오지 못했어요",
+            "작성 화면을 다시 열어 주세요.",
+          );
+        }
+      }
+    }
+    loadWriting();
+
+    return () => {
+      active = false;
+    };
+  }, [dateKey]);
+
+  async function handleSave() {
+    if (!loadedWriting || saving) return;
+
+    const body = diary.trim();
+    const message = letter.trim();
+    const diaryChanged =
+      body !== "" &&
+      (body !== loadedWriting.diary || mood !== loadedWriting.mood);
+    const letterChanged = message !== loadedWriting.letter;
+
+    if (diaryChanged && !mood) {
+      Alert.alert("일기의 감정을 골라 주세요.");
+      return;
+    }
+
+    if (!diaryChanged && !letterChanged) {
+      Alert.alert("저장할 새 내용이 없어요.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const diaryData = await loadDiary();
+
+      if (diaryChanged) {
+        diaryData.diaries[dateKey] = { mood, emoji: moodEmoji, body };
+      }
+
+      if (letterChanged) {
+        diaryData.pendingLetter = message;
+      }
+
+      await saveDiary(diaryData);
+    } catch {
+      Alert.alert("저장하지 못했어요", "다시 시도해 주세요.");
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    router.back();
+  }
 
   return (
     <View
@@ -58,7 +145,10 @@ export default function DiaryScreen() {
             {moods.map(({ emoji, label }) => (
               <Pressable
                 key={label}
-                onPress={() => setMood(label)}
+                onPress={() => {
+                  setMood(label);
+                  setMoodEmoji(emoji);
+                }}
                 style={{
                   minWidth: 56,
                   minHeight: 56,
@@ -91,6 +181,7 @@ export default function DiaryScreen() {
               color: colors.text,
               backgroundColor: colors.background,
             }}
+            editable={loadedWriting !== null && !saving}
           />
         </View>
         <View
@@ -121,6 +212,7 @@ export default function DiaryScreen() {
               backgroundColor: colors.letterBackground,
               color: colors.text,
             }}
+            editable={loadedWriting !== null && !saving}
           />
 
           <AppText variant="bodySm" style={{ color: colors.text }}>
@@ -128,8 +220,8 @@ export default function DiaryScreen() {
           </AppText>
         </View>
         <Pressable
-          accessibilityRole="button"
-          disabled
+          disabled={!loadedWriting || saving}
+          onPress={handleSave}
           style={{
             height: 48,
             borderRadius: 50,
@@ -140,7 +232,7 @@ export default function DiaryScreen() {
           }}
         >
           <AppText variant="bodyMdBold" style={{ color: "#171717" }}>
-            저장하기
+            {loadedWriting?.diary ? "수정하기" : "저장하기"}
           </AppText>
         </Pressable>
         <AppText
