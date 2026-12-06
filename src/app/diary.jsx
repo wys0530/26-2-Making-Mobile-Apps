@@ -1,5 +1,12 @@
 import { useContext, useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  View,
+  KeyboardAvoidingView,
+} from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { format } from "date-fns";
@@ -19,6 +26,7 @@ const moods = [
 export default function DiaryScreen() {
   const isNight = useContext(NightModeContext);
   const colors = isNight ? nightColors : dayColors;
+  const headerHeight = useHeaderHeight();
 
   const [mood, setMood] = useState(null);
   const [moodEmoji, setMoodEmoji] = useState("");
@@ -28,6 +36,7 @@ export default function DiaryScreen() {
   const [loadedWriting, setLoadedWriting] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  //오늘 일기와 미개봉 기상메시지를 읽고, 저장 전 비교할 원본 보관
   useEffect(() => {
     let active = true;
 
@@ -65,6 +74,7 @@ export default function DiaryScreen() {
     };
   }, [dateKey]);
 
+  //일기와 기상 메시지의 변경 여부를 따로 확인하고 변경된 항목만 저장
   async function handleSave() {
     if (!loadedWriting || saving) return;
 
@@ -109,9 +119,12 @@ export default function DiaryScreen() {
     router.back();
   }
 
+  //키보드가 올라와도 입력 영역 가리지 않도록 KeyboardAoidingView를 사용
   return (
-    <View
-      style={{ flex: 1, backgroundColor: colors.background, paddingBottom: 50 }}
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
+      style={{ flex: 1, backgroundColor: colors.background }}
     >
       <StatusBar style={isNight ? "light" : "dark"} />
 
@@ -120,6 +133,7 @@ export default function DiaryScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
+        {/* 오늘의 일기: 감정 선택과 본문 입력 */}
         <View
           style={{
             borderRadius: 16,
@@ -184,6 +198,7 @@ export default function DiaryScreen() {
             editable={loadedWriting !== null && !saving}
           />
         </View>
+        {/* 기상 메시지: 미개봉 메시지 작성·수정 */}ㄴ
         <View
           style={{
             borderRadius: 16,
@@ -214,7 +229,6 @@ export default function DiaryScreen() {
             }}
             editable={loadedWriting !== null && !saving}
           />
-
           <AppText variant="bodySm" style={{ color: colors.text }}>
             기상 미션을 완료하면 열리는 편지예요.
           </AppText>
@@ -242,6 +256,6 @@ export default function DiaryScreen() {
           일기와 기상 메시지 두 가지 중 한 가지만 적어도 괜찮아요.
         </AppText>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

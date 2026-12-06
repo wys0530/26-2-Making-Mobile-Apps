@@ -11,6 +11,13 @@ import { AppText } from "../../components/AppText";
 import { dayColors, nightColors, NightModeContext } from "../../theme/colors";
 import { useAppFonts } from "../../theme/typography";
 import DateSummary from "../../components/DateSummary";
+import { MISSION_LABELS } from "../../storage/wakeMissionStorage";
+import { hasUpcomingWakeAlarm } from "../../notifications/wakeNotifications";
+import {
+  formatWakeTime,
+  formatRepeatDays,
+  loadWakeSettings,
+} from "../../storage/wakeSettingsStorage";
 
 const months = [
   "1월",
@@ -38,10 +45,11 @@ LocaleConfig.locales.ko = {
 LocaleConfig.defaultLocale = "ko";
 
 export default function Index() {
-  useAppFonts();
+  const [fontsLoaded] = useAppFonts();
   const isNight = useContext(NightModeContext);
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date()); //선택한 날짜
   const [visibleMonth, setVisibleMonth] = useState(() =>
+    //달력에서 보는 달
     format(selectedDate, "yyyy-MM-dd"),
   );
 
@@ -55,6 +63,7 @@ export default function Index() {
   const selectedKey = format(selectedDate, "yyyy-MM-dd");
 
   const [diaries, setDiaries] = useState(null);
+  const [wakeMissions, setWakeMissions] = useState({});
 
   // 저장된 일기에서 점을 찍을 날짜와 선택한 날의 일기를 꺼냄
   const diaryDates = diaries === null ? [] : Object.keys(diaries); //일기가 있는 날짜만 저장
@@ -75,6 +84,7 @@ export default function Index() {
 
           if (active) {
             setDiaries(saved.diaries); //읽어온 것 중 읽기 저장
+            setWakeMissions(saved.wakeMissions);
           }
         } catch {
           console.warn("저장한 일기 날짜 로드 실패");
@@ -87,8 +97,62 @@ export default function Index() {
       };
     }, []),
   );
-  const receivedLetterDates = [];
-  const certificationDates = [];
+
+  //알림 설정
+  const [nextAlarmText, setNextAlarmText] =
+    useState("설정을 불러오는 중이에요.");
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      // 알림 예약 상태를 불러와 표시
+      async function loadNextAlarm() {
+        try {
+          const alarm = await loadWakeSettings();
+          if (!active) return;
+
+          if (alarm === null) {
+            setNextAlarmText("기상 알림 설정하기");
+            return;
+          }
+
+          const time = formatWakeTime(alarm);
+          const repeat = formatRepeatDays(alarm.repeatDays);
+          const status = hasUpcomingWakeAlarm(alarm)
+            ? `${time} · ${repeat}`
+            : alarm.enabled
+              ? "예정된 알림 없음"
+              : "꺼짐";
+          setNextAlarmText(status);
+        } catch {
+          if (active) setNextAlarmText("알림 설정을 불러오지 못했어요.");
+        }
+      }
+
+      loadNextAlarm();
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  // 완료한 날짜에만 인증 점을 표시하고, 받은 편지가 있으면 편지 점도 표시
+  const certificationDates = Object.keys(wakeMissions).filter(
+    (date) => wakeMissions[date]?.status === "completed",
+  );
+  const receivedLetterDates = certificationDates.filter(
+    (date) => wakeMissions[date].receivedLetter,
+  );
+
+  //선택한 날짜의 상세 카드에 표시할 인증 문구 준비
+  const selectedWakeMission = wakeMissions[selectedKey];
+  const wakeResult =
+    selectedWakeMission?.status === "completed" ? selectedWakeMission : null;
+  const certificationText = wakeResult
+    ? `${format(new Date(wakeResult.completedAt), "HH시 mm분")}\t | \t ${MISSION_LABELS[wakeResult.mission]} 미션을 수행했어요`
+    : undefined;
+
   //범례 색지정
   const diaryDot = {
     key: "diary",
@@ -106,6 +170,7 @@ export default function Index() {
     selectedDotColor: "#9A3412",
   };
 
+  //기록 종류별 점을 날짜마다 묶고, 선택한 날짜에는 강조 표시를 추가함
   const markedDates = {};
 
   for (const date of new Set([
@@ -153,11 +218,13 @@ export default function Index() {
         }}
       >
         <View>
-          <Image
-            source={logo}
-            style={{ width: 180, height: 60 }}
-            resizeMode="contain"
-          />
+          <Pressable onPress={() => router.push("/deviceTest")}>
+            <Image
+              source={logo}
+              style={{ width: 180, height: 60 }}
+              resizeMode="contain"
+            />
+          </Pressable>
           <AppText
             variant="bodyMdBold"
             style={{ color: colors.text, marginLeft: 5 }}
@@ -168,6 +235,36 @@ export default function Index() {
           </AppText>
         </View>
       </View>
+
+      {/*알림 현황*/}
+      <Pressable
+        onPress={() => router.push("/wakeSettings")}
+        style={{
+          marginTop: 16,
+          padding: 14,
+          borderRadius: 10,
+          backgroundColor: colors.cardBackground,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            justifyContent: "space-between",
+          }}
+        >
+          <AppText variant="bodyMdBold" style={{ color: colors.text }}>
+            다음 알림
+          </AppText>
+          <AppText variant="bodyMd" style={{ color: colors.text }}>
+            {nextAlarmText}
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.text} />
+      </Pressable>
 
       {/*달력 영역 */}
       <View
@@ -182,7 +279,7 @@ export default function Index() {
       >
         <View style={{ width: "100%" }}>
           <Calendar
-            key={`${isNight}`}
+            key={`${isNight}-${fontsLoaded}`}
             initialDate={visibleMonth}
             onMonthChange={({ dateString }) => setVisibleMonth(dateString)}
             onDayPress={({ dateString }) =>
@@ -200,9 +297,13 @@ export default function Index() {
               arrowColor: colors.accent,
               todayTextColor: colors.text,
               todayBackgroundColor: `${colors.accent}26`,
-              textDayFontFamily: "Pretendard",
-              textMonthFontFamily: "Pretendard",
-              textDayHeaderFontFamily: "Pretendard",
+              ...(fontsLoaded
+                ? {
+                    textDayFontFamily: "Pretendard",
+                    textMonthFontFamily: "Pretendard",
+                    textDayHeaderFontFamily: "Pretendard",
+                  }
+                : {}),
               textMonthFontSize: 18,
               textDayFontWeight: "400",
               textMonthFontWeight: "800",
@@ -298,9 +399,13 @@ export default function Index() {
           </Pressable>
         )}
       </View>
+
+      {/* 일기 로딩이 끝나면 선택한 날짜의 요약 카드 표시 */}
       {diaries !== null && (
         <DateSummary
           diary={diaries[selectedKey]}
+          receivedLetter={wakeResult?.receivedLetter || undefined}
+          certificationText={certificationText}
           isFuture={isFuture}
           colors={colors}
         />

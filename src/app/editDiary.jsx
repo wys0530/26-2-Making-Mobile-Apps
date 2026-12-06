@@ -21,7 +21,7 @@ export default function EditDiary() {
   const isNight = useContext(NightModeContext);
   const colors = isNight ? nightColors : dayColors;
 
-  // 상세 화면에서 넘겨준 날짜로 수정할 일기를 찾는다.
+  // 상세 화면에서 넘겨준 날짜로 수정할 일기를 찾음
   const { date } = useLocalSearchParams();
   const dateKey = typeof date === "string" ? date : "";
   const selectedDate = parseISO(dateKey);
@@ -33,6 +33,7 @@ export default function EditDiary() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // 전달받은 날자의 일기를 읽어 입력 상태에 반영
   useEffect(() => {
     if (!canEdit) return;
 
@@ -63,6 +64,7 @@ export default function EditDiary() {
     };
   }, [canEdit, dateKey]);
 
+  //감정과 일기 본문 확인 후 선택한 날짜의 일기만 저장
   async function handleSave() {
     if (!canEdit || !loaded || saving) return;
 
@@ -111,6 +113,7 @@ export default function EditDiary() {
         contentContainerStyle={{ flexGrow: 1, padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
+        {/* 날짜가 유효할 때만 감정·일기 입력 폼 표시 */}
         {canEdit && (
           <>
             <View

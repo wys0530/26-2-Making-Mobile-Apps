@@ -44,6 +44,7 @@ export default function TabLayout() {
         </SafeAreaView>
       )}
     >
+      {/* 기록 탭(홈) */}
       <Tabs.Screen
         name="index"
         options={{
@@ -55,18 +56,19 @@ export default function TabLayout() {
         }}
       />
 
+      {/* 가운데 + 버튼 */}
       <Tabs.Screen
-        name="diaryRedirect"
+        name="diaryRedirect" // "/diary"는 (tabs) 바깥에 있어 name 등록 불가
         listeners={{
           tabPress: (event) => {
-            // 현재 탭을 유지한 채 바깥 Stack에 작성 화면 열기 위해 이벤트 리스터 사용
-            event.preventDefault();
-            router.push("/diary");
+            event.preventDefault(); //기본 탭 전환 막기 (이동 전 보던 탭 유지)
+            router.push("/diary"); //현재 화면 위에 작성 화면 열기(뒤로 가면 기존 탭 복귀)
           },
         }}
         options={{
           tabBarLabel: () => null,
           tabBarIcon: () => (
+            //아이콘 자리에 디자인 버튼 추가(+)
             <View
               style={{
                 width: 65,
@@ -85,6 +87,7 @@ export default function TabLayout() {
         }}
       />
 
+      {/* 통계 탭 */}
       <Tabs.Screen
         name="stats"
         options={{

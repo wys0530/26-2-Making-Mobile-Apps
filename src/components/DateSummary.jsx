@@ -2,6 +2,7 @@ import { View } from "react-native";
 
 import { AppText } from "./AppText";
 
+//카드 배경, 제목 줄은 공통
 function SummaryCard({ title, emoji, colors, children }) {
   return (
     <View

@@ -12,6 +12,7 @@ import { format, isValid, parseISO } from "date-fns";
 import { AppText } from "../components/AppText";
 import DateSummary from "../components/DateSummary";
 import { loadDiary, saveDiary } from "../storage/diaryStorage";
+import { MISSION_LABELS } from "../storage/wakeMissionStorage";
 import { dayColors, nightColors, NightModeContext } from "../theme/colors";
 import { textStyle } from "../theme/typography";
 
@@ -19,7 +20,7 @@ export default function DateDetailScreen() {
   const isNight = useContext(NightModeContext);
   const colors = isNight ? nightColors : dayColors;
 
-  // 기록 탭에서 넘겨준 날짜로 일기를 찾는다.
+  // 기록 탭에서 넘겨준 날짜로 일기를 찾음
   const { date } = useLocalSearchParams();
   const dateKey = typeof date === "string" ? date : "";
   const selectedDate = parseISO(dateKey);
@@ -27,8 +28,10 @@ export default function DateDetailScreen() {
   const isFuture = dateKey > format(new Date(), "yyyy-MM-dd");
 
   const [diaries, setDiaries] = useState(null);
+  const [wakeResult, setWakeResult] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
+  //날짜 상세에 다시 돌아올 때 선택한 날짜의 일기와 기상 완료 기록 조회(수정 및 삭제 시 변경되는 것 바로 반영하기 위해)
   useFocusEffect(
     useCallback(() => {
       if (!validDate) return;
@@ -38,7 +41,12 @@ export default function DateDetailScreen() {
       async function loadSavedDiaries() {
         try {
           const saved = await loadDiary();
-          if (active) setDiaries(saved.diaries);
+          if (active) {
+            setDiaries(saved.diaries);
+            // 선택한 날짜의 완료 기록을 읽어 와서 카드에 표시
+            const result = saved.wakeMissions[dateKey];
+            setWakeResult(result?.status === "completed" ? result : null);
+          }
         } catch {
           if (active) setLoadFailed(true);
         }
@@ -49,9 +57,10 @@ export default function DateDetailScreen() {
       return () => {
         active = false;
       };
-    }, [validDate]),
+    }, [dateKey, validDate]),
   );
 
+  //삭제 확인 후 날짜별 일기만 제거. (기상 인증, 받은 기상 메시지는 유지)
   async function deleteDiary() {
     try {
       const saved = await loadDiary();
@@ -70,6 +79,11 @@ export default function DateDetailScreen() {
       { text: "삭제", style: "destructive", onPress: deleteDiary },
     ]);
   }
+
+  // 기상 인증 완료 문구
+  const certificationText = wakeResult
+    ? `${format(new Date(wakeResult.completedAt), "HH시 mm분")}\t | \t${MISSION_LABELS[wakeResult.mission]} 미션을 수행했어요.`
+    : undefined;
 
   let message = "";
 
@@ -108,8 +122,12 @@ export default function DateDetailScreen() {
               {format(selectedDate, "yyyy년 M월 d일")}
             </AppText>
 
+            {/* 상세에서는 일기와 메시지 전체 표시 (showFullText)
+            수정·삭제 버튼은 날짜 조건에 따라 전달 */}
             <DateSummary
               diary={diaries[dateKey]}
+              receivedLetter={wakeResult?.receivedLetter || undefined}
+              certificationText={certificationText}
               isFuture={isFuture}
               colors={colors}
               showFullText
