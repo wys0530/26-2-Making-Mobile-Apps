@@ -198,7 +198,7 @@ export default function DiaryScreen() {
             editable={loadedWriting !== null && !saving}
           />
         </View>
-        {/* 기상 메시지: 미개봉 메시지 작성·수정 */}ㄴ
+        {/* 기상 메시지: 미개봉 메시지 작성·수정 */}
         <View
           style={{
             borderRadius: 16,
