@@ -1,4 +1,6 @@
 # To,morrow
+<img width="4344" height="1448" alt="image" src="https://github.com/user-attachments/assets/0903779e-19be-4425-8584-b78009f6ac26" />
+
 
 To,morrow는 오늘의 감정과 일기를 기록하고, 다음 기상 때 읽을 메시지를 남기는 모바일 앱입니다. 설정한 시각에 기상 알림을 받고 미션을 완료하면, 기상 인증이 저장되고 남겨 둔 메시지를 읽을 수 있습니다.
 
@@ -105,6 +107,9 @@ npm start -- --go --tunnel
 ## 5. 테스트 화면 사용 방법
 
 **기록 탭 상단의 To,morrow 로고**를 누르면 기기 테스트 화면이 열립니다. 오른쪽 위의 **미션 테스트** 버튼으로 전환할 수 있습니다.
+
+<img width="455" height="660" alt="image" src="https://github.com/user-attachments/assets/288abe61-4045-4681-b5c2-57a00d978fd5" />
+
 
 ### 기기 테스트
 
